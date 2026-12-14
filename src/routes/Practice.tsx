@@ -49,6 +49,13 @@ function firstMeaning(entry: Entry | undefined, language: 'en' | 'vi') {
   return primary ?? fallback
 }
 
+function allMeanings(entry: Entry | undefined, language: 'en' | 'vi') {
+  if (!entry) return []
+  const primary = language === 'vi' ? entry.vi : entry.en
+  const fallback = language === 'vi' ? entry.en : entry.vi
+  return primary.length ? primary : fallback
+}
+
 export function Practice() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -87,6 +94,9 @@ export function Practice() {
   const [hintRequested, setHintRequested] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [watchOpen, setWatchOpen] = useState(false)
+  const [meaningsTarget, setMeaningsTarget] = useState<'char' | 'text' | null>(
+    null,
+  )
   const [successFlashKey, setSuccessFlashKey] = useState(0)
   const acceptedRef = useRef<Point[][]>([])
 
@@ -264,6 +274,10 @@ export function Practice() {
   )
   const textMeaning = firstMeaning(textEntry, language)
   const charMeaning = firstMeaning(charEntry, language)
+  const meaningEntry = meaningsTarget === 'text' ? textEntry : charEntry
+  const meaningDisplay =
+    (meaningsTarget === 'text' ? displayText : currentChar) ?? ''
+  const meaningList = allMeanings(meaningEntry, language)
 
   const favoriteType =
     textEntry?.type === 'word' ? 'word' : characters.length > 1 ? 'sentence' : 'char'
@@ -447,9 +461,17 @@ export function Practice() {
                     : t('common.noDefinition')}
               </Badge>
             </div>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              {charMeaning ?? t('common.noDefinition')}
-            </p>
+            <button
+              type="button"
+              onClick={() => setMeaningsTarget('char')}
+              title={t('practice.allMeanings')}
+              className="mt-1 flex w-full items-start gap-2 text-left text-sm leading-relaxed text-muted transition hover:text-ink"
+            >
+              <span className="min-w-0 flex-1">
+                {charMeaning ?? t('common.noDefinition')}
+              </span>
+              <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted/60" />
+            </button>
             <p className="mt-1 text-xs font-medium text-muted">
               {referenceStrokes.length}{' '}
               {t('common.strokes', { count: referenceStrokes.length })}
@@ -461,7 +483,15 @@ export function Practice() {
             <p className="hanzi text-base font-medium text-ink">{displayText}</p>
             <p className="mt-0.5 text-sm text-accent">{favoritePinyin}</p>
             {textMeaning ? (
-              <p className="mt-0.5 text-sm leading-relaxed text-muted">{textMeaning}</p>
+              <button
+                type="button"
+                onClick={() => setMeaningsTarget('text')}
+                title={t('practice.allMeanings')}
+                className="mt-0.5 flex w-full items-start gap-2 text-left text-sm leading-relaxed text-muted transition hover:text-ink"
+              >
+                <span className="min-w-0 flex-1">{textMeaning}</span>
+                <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted/60" />
+              </button>
             ) : null}
           </div>
         ) : null}
@@ -614,6 +644,62 @@ export function Practice() {
             <StrokeOrderPlayer character={currentChar} data={strokeData} grid={grid} />
           </div>
         ) : null}
+      </Sheet>
+
+      <Sheet
+        open={meaningsTarget !== null}
+        onClose={() => setMeaningsTarget(null)}
+        title={t('practice.allMeanings')}
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-3">
+            <div
+              className={`hanzi grid min-h-14 min-w-14 shrink-0 place-items-center rounded-2xl bg-accent-soft px-3 font-medium text-ink ${
+                meaningDisplay.length > 1 ? 'text-2xl' : 'text-3xl'
+              }`}
+            >
+              {meaningDisplay}
+            </div>
+            <div className="min-w-0">
+              <p className="text-base font-semibold text-accent">
+                {meaningEntry?.pinyin ??
+                  pinyin(meaningDisplay, { toneType: 'symbol' })}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Badge tone={meaningEntry?.hsk === 0 ? 'neutral' : 'sage'}>
+                  {meaningEntry?.hsk === 0
+                    ? t('common.common')
+                    : meaningEntry?.hsk
+                      ? `HSK ${meaningEntry.hsk}`
+                      : t('common.noDefinition')}
+                </Badge>
+                {meaningList.length ? (
+                  <span className="text-xs text-muted">
+                    {t('practice.meaningsCount', { count: meaningList.length })}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+          {meaningList.length ? (
+            <ol className="divide-y divide-line/60 overflow-hidden rounded-2xl border border-line/70">
+              {meaningList.map((meaning, index) => (
+                <li key={`${index}-${meaning}`} className="flex gap-3 px-3.5 py-3">
+                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent-soft text-[11px] font-bold text-accent">
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm leading-relaxed text-ink">
+                    {meaning}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm leading-relaxed text-muted">
+              {t('common.noDefinition')}
+            </p>
+          )}
+        </div>
       </Sheet>
     </div>
   )

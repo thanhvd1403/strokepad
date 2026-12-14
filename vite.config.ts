@@ -78,7 +78,7 @@ export default defineConfig({
         runtimeCaching: [
           {
             // The app fetches this with ?v=<DATA_VERSION>. CacheFirst keeps the
-            // 3.7 MB dictionary from being downloaded again on every launch.
+            // 4.3 MB dictionary from being downloaded again on every launch.
             urlPattern: /\/data\/entries\.json(\?.*)?$/,
             handler: 'CacheFirst',
             options: {

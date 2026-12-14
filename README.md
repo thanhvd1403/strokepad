@@ -52,6 +52,10 @@ screen and use it offline after the first visit.
   works in either form, and traditional characters load their own stroke data.
 - **English and Vietnamese** — UI and dictionary meanings, with a language
   toggle.
+- **Common meanings first, all meanings on tap** — dictionary entries merge
+  senses for the same reading, rank everyday meanings ahead of surnames and
+  variant notes (so 明 shows “bright”, not “surname Ming”), and keep the full
+  list. Tap a definition on the practice page to open the all-meanings sheet.
 - **Light and dark themes** — cream pastel light theme, Catppuccin Mocha dark
   theme.
 - **Offline** — the app shell and dictionary are cached automatically, strokes
@@ -178,6 +182,9 @@ Current output:
   plus CDN fallback for characters outside the bundled set
 - Traditional variants in the HSK lists are resolved to a drawable form, and
   each entry stores separate simplified and traditional stroke totals
+- Definitions for the same reading are merged and ranked: everyday senses come
+  before proper nouns and variant stubs, cross-reference-only glosses are
+  dropped, and up to 12 senses are kept per entry for the all-meanings sheet
 - `public/data/SOURCE.json` records the source URLs and SHA-256 hashes
 
 ### Sources
@@ -325,7 +332,7 @@ Lighthouse on the production preview: **1.0 Accessibility, 1.0 Best Practices,
 
 - The dictionary is fetched once from `entries.json?v=<DATA_VERSION>` and then
   served from cache. On a slow first visit the search screen shows a loading
-  state. The file is about 4.1 MB uncompressed (about 775 KB Brotli); hosting it
+  state. The file is about 4.3 MB uncompressed (about 840 KB Brotli); hosting it
   with gzip/brotli is recommended. Bump `DATA_VERSION` when the dictionary
   changes.
 - The full offline pack is about 15 MB and 4,194 requests. It is optional and

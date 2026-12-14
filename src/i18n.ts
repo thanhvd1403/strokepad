@@ -145,6 +145,9 @@ const en = {
     strokeN: 'Stroke {{n}}',
     yourTurn: 'Your turn',
     watchHint: 'Watch the stroke order first, then try writing it.',
+    allMeanings: 'All meanings',
+    meaningsCount_one: '{{count}} meaning',
+    meaningsCount_other: '{{count}} meanings',
   },
   collections: {
     title: 'Collections',
@@ -417,6 +420,9 @@ const vi = {
     strokeN: 'Nét {{n}}',
     yourTurn: 'Đến lượt bạn',
     watchHint: 'Xem thứ tự nét trước, rồi thử viết.',
+    allMeanings: 'Tất cả nghĩa',
+    meaningsCount_one: '{{count}} nghĩa',
+    meaningsCount_other: '{{count}} nghĩa',
   },
   collections: {
     title: 'Bộ sưu tập',

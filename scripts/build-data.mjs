@@ -77,23 +77,26 @@ function displayPinyin(value) {
   return pinyin(value, { type: 'array' }).join(' ')
 }
 
-function cleanDefs(defs, limit = 4) {
-  const seen = new Set()
-  const out = []
-  for (const raw of defs) {
-    let d = raw.trim()
-    if (!d) continue
-    // Drop pure cross-reference noise and very long encyclopedic notes.
-    if (/^variant of |^old variant of |^see |^abbr\. for /i.test(d) && d.length < 12) continue
-    if (/^(CL|LT):/i.test(d)) continue
-    d = d.replace(/\s+/g, ' ')
-    if (d.length > 180) d = d.slice(0, 177).trimEnd() + '…'
-    if (seen.has(d)) continue
-    seen.add(d)
-    out.push(d)
-    if (out.length >= limit) break
-  }
-  return out
+const CROSS_REFERENCE =
+  /^(?:(?:old |ancient |archaic |literary )?variant of|see|abbr\. for|used in|same as|also written|also pr\.|erhua variant|opposite:|biến thể(?: cũ)? của|dạng cũ của|cổ của|viết tắt của|dùng trong|xem|tương tự|cũng viết|cũng đọc là|tương phản:)/i
+const SURNAME_DEFINITION = /^(?:surname\b|họ(?:\s|\[|$))/i
+
+function isCrossReference(value) {
+  return CROSS_REFERENCE.test(value)
+}
+
+function isSurnameDefinition(value) {
+  return SURNAME_DEFINITION.test(value)
+}
+
+function cleanDefinition(raw) {
+  let d = raw.trim()
+  if (!d) return ''
+  // Drop classifier and licence noise; they are not meanings.
+  if (/^(CL|LT):/i.test(d)) return ''
+  d = d.replace(/\s+/g, ' ')
+  if (d.length > 180) d = d.slice(0, 177).trimEnd() + '…'
+  return d
 }
 
 function parseCedictFile(file, { gzip = false } = {}) {
@@ -104,20 +107,35 @@ function parseCedictFile(file, { gzip = false } = {}) {
   const bySimpPinyinNum = new Map()
   const bySimp = new Map()
   let count = 0
+
+  const add = (map, key, entry) => {
+    const list = map.get(key)
+    if (list) list.push(entry)
+    else map.set(key, [entry])
+  }
+
   for (const rawLine of raw.split('\n')) {
     const line = rawLine.trim()
     if (!line || line.startsWith('#') || line.startsWith('%')) continue
     const m = line.match(/^(\S+)\s+(\S+)\s+\[([^\]]+)\]\s+\/(.*)\/$/)
     if (!m) continue
     const [, trad, simp, py, defsRaw] = m
-    const flat = toFlat(py)
     const defs = defsRaw.split('/').filter(Boolean)
     if (!defs.length) continue
-    const key = `${simp}|${flat}`
-    if (!bySimpPinyin.has(key)) bySimpPinyin.set(key, defs)
-    const numKey = `${simp}|${py.replace(/\s+/g, '')}`
-    if (!bySimpPinyinNum.has(numKey)) bySimpPinyinNum.set(numKey, defs)
-    if (!bySimp.has(simp)) bySimp.set(simp, { trad, pinyin: py, defs })
+    const entry = {
+      trad,
+      simp,
+      pinyin: py,
+      flat: toFlat(py),
+      numbered: toNumberedPinyin(py, { fillNeutral: true }),
+      // CC-CEDICT capitalises proper nouns (Ming2 vs ming2), which is a useful
+      // signal when several readings collapse to the same toneless spelling.
+      proper: /[A-Z]/.test(py),
+      defs,
+    }
+    add(bySimpPinyin, `${simp}|${entry.flat}`, entry)
+    if (entry.numbered) add(bySimpPinyinNum, `${simp}|${entry.numbered}`, entry)
+    add(bySimp, simp, entry)
     count++
   }
   return { bySimpPinyin, bySimpPinyinNum, bySimp, count }
@@ -125,29 +143,130 @@ function parseCedictFile(file, { gzip = false } = {}) {
 
 function parseReference(ref) {
   if (!ref) return null
-  const m = ref.match(/^(.+?)\|(.+?)\[([^\]]+)\]$/)
-  if (!m) return null
-  return {
-    trad: m[1],
-    simp: m[2],
-    flat: toFlat(m[3]),
-    num: m[3].replace(/\s+/g, ''),
+  // HSK rows sometimes list more than one CEDICT reference, separated by "/".
+  // Keep every alternative so the dictionary ranker can pick the useful one
+  // (台 tái points at both the classical pronoun and 臺 platform).
+  const refs = []
+  for (const part of String(ref).split('/')) {
+    const m = part.match(/^(.+?)\|(.+?)\[([^\]]+)\]$/)
+    if (!m) continue
+    const num = m[3].replace(/\s+/g, '')
+    refs.push({
+      trad: m[1],
+      simp: m[2],
+      flat: toFlat(m[3]),
+      num,
+      numbered: toNumberedPinyin(num, { fillNeutral: true }),
+    })
   }
+  if (!refs.length) return null
+  return { ...refs[0], refs }
 }
 
-function lookup(dict, simp, flat, ref) {
-  if (ref?.num) {
-    const exactNum = dict.bySimpPinyinNum.get(`${ref.simp}|${ref.num}`)
-    if (exactNum) return exactNum
+function scoreDictionaryEntry(entry, ref) {
+  let score = 0
+
+  const refs = ref?.refs ?? (ref ? [ref] : [])
+  for (const reference of refs) {
+    const refNumbered =
+      reference.numbered ??
+      toNumberedPinyin(reference.num, { fillNeutral: true })
+    if (entry.numbered === refNumbered) score += 6
+    if (entry.simp === reference.simp) score += 1
+    if (reference.trad && entry.trad === reference.trad) score += 2
   }
-  const exact = dict.bySimpPinyin.get(`${simp}|${flat}`)
-  if (exact) return exact
+
+  // A lowercase reading is a normal word; a capitalised one is a proper noun.
+  if (!entry.proper) score += 4
+
+  const first = entry.defs[0] ?? ''
+  if (isCrossReference(first) || isSurnameDefinition(first)) score -= 2
+  else score += 2
+  if (entry.defs.every((definition) => isSurnameDefinition(definition))) score -= 2
+
+  // Main dictionary entries list more senses; variant stubs usually list one.
+  score += Math.min(entry.defs.length, 14) * 0.2
+  // Simplified characters often inherit their common meaning from a
+  // traditional form (乾→干, 裡→里, 後→后, 臺→台).
+  if (entry.trad !== entry.simp) score += 0.8
+  return score
+}
+
+function collectDictionaryEntries(dict, simp, numbered, flat, ref) {
+  const pool = []
+  const seenEntries = new Set()
+  const addList = (list) => {
+    if (!list) return
+    for (const entry of list) {
+      if (seenEntries.has(entry)) continue
+      seenEntries.add(entry)
+      pool.push(entry)
+    }
+  }
+
+  // Prefer the exact HSK reading, then the exact toned reading. Only when
+  // neither exists do we fall back to the toneless form or any reading, so
+  // fā (发) does not inherit the meanings of fà (髮).
+  const exact = []
   if (ref) {
-    const r = dict.bySimpPinyin.get(`${ref.simp}|${ref.flat}`)
-    if (r) return r
+    for (const reference of ref.refs ?? [ref]) {
+      const refNumbered =
+        reference.numbered ??
+        toNumberedPinyin(reference.num, { fillNeutral: true })
+      const list = dict.bySimpPinyinNum.get(`${reference.simp}|${refNumbered}`)
+      if (list?.length) exact.push(...list)
+    }
   }
-  const fallback = dict.bySimp.get(simp)
-  return fallback?.defs ?? []
+  if (numbered) {
+    const list = dict.bySimpPinyinNum.get(`${simp}|${numbered}`)
+    if (list?.length) exact.push(...list)
+  }
+  if (exact.length) {
+    addList(exact)
+    return pool
+  }
+
+  if (flat) addList(dict.bySimpPinyin.get(`${simp}|${flat}`))
+  if (!pool.length) addList(dict.bySimp.get(simp))
+  return pool
+}
+
+/**
+ * Merge every dictionary entry that shares the requested reading. The most
+ * common reading is ranked first and cross-reference stubs are dropped, so a
+ * character like 明 shows "bright" instead of "surname Ming". Definitions from
+ * lower-ranked entries (proper nouns, rarer variants) stay available for the
+ * "all meanings" sheet.
+ */
+function resolveDefs(dict, simp, numbered, flat, ref, limit = 12) {
+  const pool = collectDictionaryEntries(dict, simp, numbered, flat, ref)
+  if (!pool.length) return []
+
+  const sorted = [...pool].sort(
+    (a, b) => scoreDictionaryEntry(b, ref) - scoreDictionaryEntry(a, ref),
+  )
+  const seen = new Set()
+  const out = []
+
+  const addDefinitions = (allowCrossReferences) => {
+    for (const entry of sorted) {
+      for (const raw of entry.defs) {
+        const definition = cleanDefinition(raw)
+        if (!definition || seen.has(definition)) continue
+        if (!allowCrossReferences && isCrossReference(definition)) continue
+        seen.add(definition)
+        out.push(definition)
+        if (out.length >= limit) return true
+      }
+    }
+    return false
+  }
+
+  addDefinitions(false)
+  // If every definition was a cross-reference (rare variant-only readings),
+  // keep them rather than showing nothing.
+  if (!out.length) addDefinitions(true)
+  return out.slice(0, limit)
 }
 
 console.log('Parsing dictionaries…')
@@ -245,11 +364,12 @@ for (const row of charRows) {
   const wordForm = singleCharWords.get(ch)
   const display = wordForm?.pinyin || displayPinyin(ch)
   const flat = toFlat(wordForm?.pinyin ?? pinyin(ch, { toneType: 'none' }))
+  const numbered = toNumberedPinyin(display, { fillNeutral: true })
   const id = `c:${ch}`
   if (seen.has(id)) continue
   seen.add(id)
-  const enDefs = lookup(en, ch, flat, wordForm?.ref ?? null)
-  const viDefs = lookup(vi, ch, flat, wordForm?.ref ?? null)
+  const enDefs = resolveDefs(en, ch, numbered, flat, wordForm?.ref ?? null)
+  const viDefs = resolveDefs(vi, ch, numbered, flat, wordForm?.ref ?? null)
   entries.push({
     id,
     type: 'char',
@@ -257,10 +377,10 @@ for (const row of charRows) {
     trad: pickTrad(wordForm?.trad ?? row.Traditional, ch),
     pinyin: display,
     pinyinFlat: flat,
-    pinyinNumbered: toNumberedPinyin(display, { fillNeutral: true }),
+    pinyinNumbered: numbered,
     initials: toInitials(ch),
-    en: cleanDefs(enDefs),
-    vi: cleanDefs(viDefs),
+    en: enDefs,
+    vi: viDefs,
     hsk: levelOf(row.Level),
     freq: freqMap.get(ch) ?? 50000 + entries.length,
     strokes: strokeCounts.get(ch) ?? 0,
@@ -298,14 +418,15 @@ const charEntryKeys = new Set(entries.map((entry) => `${entry.simp}|${entry.piny
 for (const group of wordGroups.values()) {
   const { simp, pinyin: py } = group
   const flat = toFlat(py)
+  const numbered = toNumberedPinyin(py, { fillNeutral: true })
   // A one-character word that duplicates the character entry adds no value.
   // Alternate readings (e.g. 行 háng) are kept.
   if (simp.length === 1 && charEntryKeys.has(`${simp}|${py}`)) continue
   const id = `w:${simp}:${py.replace(/\s+/g, '')}`
   if (seen.has(id)) continue
   seen.add(id)
-  const enDefs = lookup(en, simp, flat, group.ref)
-  const viDefs = lookup(vi, simp, flat, group.ref)
+  const enDefs = resolveDefs(en, simp, numbered, flat, group.ref)
+  const viDefs = resolveDefs(vi, simp, numbered, flat, group.ref)
   const chars = [...simp].filter(isHan)
   const strokeTotal = chars.reduce((sum, ch) => sum + (strokeCounts.get(ch) ?? 0), 0)
   entries.push({
@@ -315,10 +436,10 @@ for (const group of wordGroups.values()) {
     trad: pickTrad(group.trad, simp),
     pinyin: py,
     pinyinFlat: flat,
-    pinyinNumbered: toNumberedPinyin(py, { fillNeutral: true }),
+    pinyinNumbered: numbered,
     initials: toInitials(simp),
-    en: cleanDefs(enDefs),
-    vi: cleanDefs(viDefs),
+    en: enDefs,
+    vi: viDefs,
     hsk: group.level,
     freq: freqMap.get(simp) ?? 50000 + entries.length,
     strokes: strokeTotal,
@@ -338,9 +459,10 @@ for (const [word, rank] of freqMap) {
   if (existingSimp.has(word)) continue
   const py = displayPinyin(word)
   const flat = toFlat(py)
-  const enDefs = en.bySimpPinyin.get(`${word}|${flat}`) ?? en.bySimp.get(word)?.defs
-  if (!enDefs?.length) continue
-  const viDefs = vi.bySimpPinyin.get(`${word}|${flat}`) ?? vi.bySimp.get(word)?.defs ?? []
+  const numbered = toNumberedPinyin(py, { fillNeutral: true })
+  const enDefs = resolveDefs(en, word, numbered, flat, null)
+  if (!enDefs.length) continue
+  const viDefs = resolveDefs(vi, word, numbered, flat, null)
   const strokeCountsForWord = chars.map(ensureStroke)
   if (strokeCountsForWord.some((n) => !n)) continue
   const id = `w:${word}:${flat}`
@@ -352,13 +474,13 @@ for (const [word, rank] of freqMap) {
     id,
     type: 'word',
     simp: word,
-    trad: pickTrad(en.bySimp.get(word)?.trad ?? word, word),
+    trad: pickTrad(en.bySimp.get(word)?.[0]?.trad ?? word, word),
     pinyin: py,
     pinyinFlat: flat,
-    pinyinNumbered: toNumberedPinyin(py, { fillNeutral: true }),
+    pinyinNumbered: numbered,
     initials: toInitials(word),
-    en: cleanDefs(enDefs),
-    vi: cleanDefs(viDefs),
+    en: enDefs,
+    vi: viDefs,
     hsk: inferredLevel,
     freq: rank,
     strokes: strokeCountsForWord.reduce((sum, n) => sum + n, 0),
@@ -413,7 +535,7 @@ entries.sort((a, b) => {
 })
 
 const payload = {
-  version: 3,
+  version: 4,
   generatedAt: new Date().toISOString(),
   sources: {
     dictionaryEn: 'CC-CEDICT (CC BY-SA 4.0)',
