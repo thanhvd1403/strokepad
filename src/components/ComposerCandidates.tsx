@@ -73,6 +73,7 @@ export function ComposerCandidates({
               key={candidate.entry.id}
               entry={candidate.entry}
               highlighted={index === selectedIndex}
+              preserveFocus
               onPractice={() => onSelect(candidate.text)}
             />
           ) : (
@@ -80,12 +81,16 @@ export function ComposerCandidates({
               key={candidate.text}
               type="button"
               onClick={() => onSelect(candidate.text)}
+              // Keep focus in the search field so the mobile keyboard stays
+              // open while picking a candidate.
+              onMouseDown={(event) => event.preventDefault()}
+              onPointerDown={(event) => event.preventDefault()}
               aria-current={index === selectedIndex ? 'true' : undefined}
               className={clsx(
-                'flex w-full items-center gap-3 rounded-2xl border px-2 py-2.5 text-left transition active:scale-[0.995]',
+                'flex w-full items-center gap-3 px-2.5 py-2.5 text-left transition active:scale-[0.995]',
                 index === selectedIndex
-                  ? 'border-accent/40 bg-accent-soft/40'
-                  : 'border-transparent hover:border-line hover:bg-surface-2/60',
+                  ? 'rounded-xl bg-accent-soft/50'
+                  : 'hover:bg-surface-2/60',
               )}
             >
               <span className="hanzi grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent-soft/70 text-2xl font-medium text-ink">

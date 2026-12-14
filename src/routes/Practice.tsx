@@ -386,28 +386,29 @@ export function Practice() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
-          <Button
-            variant="soft"
-            size="sm"
+          <IconButton
+            label={t('common.hint')}
             onClick={() => setHintRequested(true)}
             disabled={isComplete || !strokeData}
+            className="bg-accent-soft text-ink hover:bg-accent-soft hover:brightness-105 disabled:opacity-45"
           >
             <Lightbulb className="h-4 w-4" />
-            {t('common.hint')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
+          </IconButton>
+          <IconButton
+            label={t('common.undo')}
             onClick={handleUndo}
             disabled={!acceptedStrokes.length}
+            className="disabled:opacity-45"
           >
             <Undo2 className="h-4 w-4" />
-            {t('common.undo')}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleRestart}>
+          </IconButton>
+          <IconButton
+            label={t('common.restart')}
+            onClick={handleRestart}
+            className="disabled:opacity-45"
+          >
             <RotateCcw className="h-4 w-4" />
-            {t('common.restart')}
-          </Button>
+          </IconButton>
         </div>
         <div className="flex items-center gap-1">
           {currentMistakes >= 4 && !isComplete ? (

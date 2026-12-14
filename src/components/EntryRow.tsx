@@ -20,10 +20,12 @@ export function EntryRow({
   entry,
   onPractice,
   highlighted = false,
+  preserveFocus = false,
 }: {
   entry: Entry
   onPractice: (entry: Entry) => void
   highlighted?: boolean
+  preserveFocus?: boolean
 }) {
   const { t } = useTranslation()
   const language = useSettings((state) => state.language)
@@ -40,6 +42,12 @@ export function EntryRow({
       role="button"
       tabIndex={0}
       onClick={() => onPractice(entry)}
+      onMouseDown={
+        preserveFocus ? (event) => event.preventDefault() : undefined
+      }
+      onPointerDown={
+        preserveFocus ? (event) => event.preventDefault() : undefined
+      }
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
@@ -48,10 +56,8 @@ export function EntryRow({
       }}
       aria-current={highlighted ? 'true' : undefined}
       className={clsx(
-        'group flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-2 py-2.5 text-left transition active:scale-[0.995]',
-        highlighted
-          ? 'border-accent/40 bg-accent-soft/40'
-          : 'border-transparent hover:border-line hover:bg-surface-2/60',
+        'group flex w-full cursor-pointer items-center gap-3 px-2.5 py-2.5 text-left transition active:scale-[0.995]',
+        highlighted ? 'rounded-xl bg-accent-soft/50' : 'hover:bg-surface-2/60',
       )}
     >
       <span className="hanzi grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent-soft/70 text-2xl font-medium text-ink">

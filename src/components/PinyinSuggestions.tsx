@@ -61,8 +61,8 @@ export function PinyinSuggestions({
   if (!active) return null
 
   return (
-    <Card className="overflow-hidden p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 pb-3 pt-4">
         <Badge tone="lavender">
           <Sparkles className="h-3 w-3" />
           {t('search.sentenceSuggestions')}
@@ -73,12 +73,12 @@ export function PinyinSuggestions({
       </div>
 
       {status === 'loading' ? (
-        <div className="flex items-center gap-2 py-2 text-xs text-muted">
+        <div className="flex items-center gap-2 border-t border-line/60 px-4 py-3 text-xs text-muted">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t('search.pinyinLoading')}
         </div>
       ) : status === 'error' ? (
-        <div className="space-y-2 py-1">
+        <div className="space-y-2 border-t border-line/60 px-4 py-3">
           <p className="text-xs leading-relaxed text-danger">
             {t('search.pinyinError')}
           </p>
@@ -92,11 +92,11 @@ export function PinyinSuggestions({
           </Button>
         </div>
       ) : suggestions.length === 0 ? (
-        <p className="py-1 text-xs leading-relaxed text-muted">
+        <p className="border-t border-line/60 px-4 py-3 text-xs leading-relaxed text-muted">
           {t('search.pinyinEmpty')}
         </p>
       ) : (
-        <div className="space-y-1.5">
+        <div className="divide-y divide-line/60 border-t border-line/60">
           {suggestions.map((text, index) => {
             const display = toScript(text, script, entries)
             return (
@@ -104,7 +104,7 @@ export function PinyinSuggestions({
                 key={text}
                 type="button"
                 onClick={() => onPractice(display)}
-                className="flex w-full items-center gap-3 rounded-2xl border border-line/70 bg-surface px-3 py-2.5 text-left transition hover:border-accent/40 hover:bg-accent-soft/30 active:scale-[0.995]"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-accent-soft/25 active:bg-accent-soft/40"
               >
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-accent-soft text-xs font-bold text-accent">
                   {index + 1}

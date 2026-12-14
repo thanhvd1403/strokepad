@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import i18n from '../i18n'
 import { useSettings } from '../store/settings'
 
 export function useThemeSync() {
   const theme = useSettings((state) => state.theme)
 
-  useEffect(() => {
+  // A layout effect runs before passive effects, so canvas surfaces that read
+  // CSS variables redraw with the new palette in the same commit as the
+  // theme change.
+  useLayoutEffect(() => {
     const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
