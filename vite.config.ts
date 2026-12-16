@@ -44,8 +44,12 @@ export default defineConfig({
         short_name: 'Strokepad',
         description:
           'A calm, offline-first trainer for writing Chinese characters. Search by character or pinyin, practice stroke by stroke, and save your favorites.',
-        theme_color: '#fbf6ec',
-        background_color: '#fbf6ec',
+        // Android Chrome paints an installed app's bottom system bar with the
+        // manifest's static colors; it ignores the live theme-color meta there.
+        // Keep both dark so the bar matches the app in dark mode instead of
+        // showing a white strip. The page meta still follows the active theme.
+        theme_color: '#1e1e2e',
+        background_color: '#1e1e2e',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

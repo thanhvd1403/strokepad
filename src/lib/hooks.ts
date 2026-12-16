@@ -8,6 +8,9 @@ import {
 import i18n from '../i18n'
 import { useSettings } from '../store/settings'
 
+// Matches the app background values in src/index.css and index.html.
+const THEME_COLORS = { light: '#fbf6ec', dark: '#1e1e2e' } as const
+
 export function useThemeSync() {
   const theme = useSettings((state) => state.theme)
 
@@ -17,10 +20,14 @@ export function useThemeSync() {
   useLayoutEffect(() => {
     const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    )
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'system' && media.matches)
       root.classList.toggle('dark', dark)
       root.style.colorScheme = dark ? 'dark' : 'light'
+      meta?.setAttribute('content', dark ? THEME_COLORS.dark : THEME_COLORS.light)
     }
     apply()
     if (theme === 'system') {

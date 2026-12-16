@@ -12,8 +12,7 @@
       name="description"
       content="A calm, offline-first trainer for writing Chinese characters. Search by character or pinyin, practice stroke by stroke, and save your favorites."
     />
-    <meta name="theme-color" content="#fbf6ec" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#1e1e2e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbf6ec" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Strokepad" />
@@ -53,6 +52,8 @@
           theme === "dark" ||
           (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
         if (dark) document.documentElement.classList.add("dark");
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", dark ? "#1e1e2e" : "#fbf6ec");
       } catch (error) {}
     </script>
   </head>

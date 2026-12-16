@@ -18,7 +18,7 @@ function BottomNav() {
   ]
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-surface/90 pb-safe backdrop-blur-xl">
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line/70 bg-bg/95 pb-safe backdrop-blur-xl">
       <div className="mx-auto flex max-w-3xl items-stretch justify-around px-2 pt-1">
         {items.map((item) => {
           const Icon = item.icon

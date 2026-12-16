@@ -149,6 +149,14 @@ worker.
   when the app returns to the foreground while online. A non-blocking banner
   offers **Reload** or **Later**. The old version keeps working offline until
   you accept the update.
+- **System bars** — a single `<meta name="theme-color">` is updated to the
+  active app theme (`#fbf6ec` light, `#1e1e2e` dark), so the status bar and
+  browser UI follow light/dark even when the in-app theme differs from the
+  system. Android Chrome paints an installed PWA's bottom system bar from the
+  manifest's static `theme_color`/`background_color`, so those are set to the
+  dark app background; an installed app picks up the new manifest after
+  Chrome refreshes its WebAPK metadata (or on reinstall). The in-app bottom
+  navigation uses the app background token.
 
 The service worker cache names live in `src/lib/offline.ts` and
 `vite.config.ts`; keep them in sync. If you rebuild stroke data, bump the stroke
